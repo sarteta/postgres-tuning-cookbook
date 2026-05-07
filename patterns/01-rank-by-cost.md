@@ -1,11 +1,11 @@
-# Pattern #1 — Rank queries by total cost first
+# Pattern #1 -- Rank queries by total cost first
 
-The single highest-leverage move when inheriting a slow Postgres.
+The first thing to do when inheriting a slow Postgres.
 
 ## Context
 
 You're paged because a database is slow. You SSH in, run `top`, see CPU
-pegged, and you're tempted to start guessing — increase `shared_buffers`,
+pegged, and you're tempted to start guessing -- increase `shared_buffers`,
 add a connection pooler, scale up. **Don't.**
 
 The slowness almost always traces to **a small number of queries
@@ -66,16 +66,16 @@ For each top query:
 
 | Symptom | Action |
 |---|---|
-| `mean_ms` high + `calls` low + `rows` huge | Probably a missing index — look at `WHERE` columns |
+| `mean_ms` high + `calls` low + `rows` huge | Probably a missing index -- look at `WHERE` columns |
 | `mean_ms` high + `calls` high + `rows` small | Bad join, full scan, or missing covering index |
 | `mean_ms` low + `calls` very high | Cache the result upstream OR move to read replica |
-| Repeats with different parameter shapes | The app is generating ad-hoc SQL — push to a parametrized query |
+| Repeats with different parameter shapes | The app is generating ad-hoc SQL -- push to a parametrized query |
 
 ## What NOT to do at this step
 
 - Don't tune `shared_buffers` yet. You don't have the data.
 - Don't add a connection pooler. Connection saturation is a symptom, not the disease.
-- Don't `EXPLAIN ANALYZE` everything — that's slow on prod and you've already got the rank.
+- Don't `EXPLAIN ANALYZE` everything -- that's slow on prod and you've already got the rank.
 
 ## When this fails
 
@@ -89,5 +89,5 @@ SELECT pg_stat_statements_reset();
 
 ## Related
 
-- Pattern #2 — Autovacuum stall detection (if writes outpace cleanup)
-- Pattern #3 — Index bloat and unused indexes
+- Pattern #2 -- Autovacuum stall detection (if writes outpace cleanup)
+- Pattern #3 -- Index bloat and unused indexes

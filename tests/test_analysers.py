@@ -1,4 +1,4 @@
-"""Test analysers against fakes — no live DB needed."""
+"""Test analysers against fakes -- no live DB needed."""
 from pg_tuner.analysers import (
     top_queries_by_cost,
     autovacuum_stalls,

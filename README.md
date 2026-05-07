@@ -1,90 +1,80 @@
 # postgres-tuning-cookbook
 
-Production Postgres tuning patterns — distilled from 4 years operating
-Postgres at banking-grade load (Banco Galicia + Banco Supervielle, ISO
-27001) and supporting on-call rotations.
+Three patterns and a CLI for the order in which production Postgres
+tuning actually pays off:
 
-If you're an SRE/DBA who inherited a slow Postgres in production, this
-cookbook gives you the order of operations that actually moves needles:
-**rank cost first, fix the top 3 queries, then go after autovacuum
-bloat, then tune planner constants — in that order.** Most "Postgres
-tuning" guides flip this and waste days on `shared_buffers` math while
-a `SEQ SCAN` on a 50M row table eats the I/O budget.
+1. Rank queries by `total_exec_time` and fix the top 3.
+2. Find tables autovacuum is failing to reclaim.
+3. Drop indexes that are never scanned.
 
-## What's here
+`shared_buffers` math comes after these, not before.
 
-```
-patterns/         Markdown deep-dives — production lessons
-src/pg_tuner/     Working CLI tools (one per pattern)
-tests/            Tests with FakeConn — no live DB needed to pass
-```
-
-| Tool | Pattern | Use when |
-|---|---|---|
-| `pgtune query-cost` | [Rank queries by total cost](./patterns/01-rank-by-cost.md) | First thing every time. Tells you the 3 queries to fix. |
-| `pgtune autovacuum-stalls` | [Find tables autovacuum can't keep up with](./patterns/02-autovacuum-stalls.md) | Disk filling unexpectedly, stale stats |
-| `pgtune index-bloat` | [Detect bloated indexes wasting buffer cache](./patterns/03-index-bloat.md) | Slow random reads, big indexes |
-
-## Quick start
+## Install
 
 ```bash
 pip install postgres-tuning-cookbook
-# or:
-pip install git+https://github.com/sarteta/postgres-tuning-cookbook
-
-# Top 10 most expensive queries, ranked by total_exec_time
-pgtune query-cost \
-  --dsn "postgresql://oncall:***@db-prod.internal:5432/app" \
-  --top 10
 ```
 
-Output:
+## Patterns
+
+| Tool | Pattern doc | When to reach for it |
+|---|---|---|
+| `pgtune query-cost` | [01-rank-by-cost.md](./patterns/01-rank-by-cost.md) | First touch. Pins the 3 queries to fix. |
+| `pgtune autovacuum-stalls` | [02-autovacuum-stalls.md](./patterns/02-autovacuum-stalls.md) | Disk growing, stats stale, dead tuples piling up |
+| `pgtune index-bloat` | [03-index-bloat.md](./patterns/03-index-bloat.md) | Writes feel slow, big tables with many indexes |
+
+Each pattern doc has: the SQL behind the tool, a decision tree for
+interpreting output, and notes on when the tool's signal is unreliable.
+
+## Example: rank queries
+
+```bash
+pgtune query-cost --dsn "$PG_DSN" --top 10
+```
 
 ```
 # Top queries by total_exec_time
 
-| rank | calls | total (s) | mean (ms) | rows | query                                      |
-|------|-------|-----------|-----------|------|--------------------------------------------|
-| 1    | 2,134 | 4,820     | 2,259     | 1.2M | SELECT * FROM events WHERE ts > $1 ORDER...|
-| 2    |   847 | 1,910     | 2,256     |   12 | SELECT count(*) FROM users JOIN events ... |
-| 3    |12,400 |   780     |    63     |    1 | SELECT id FROM sessions WHERE token = $1   |
-...
+| rank | calls  | total (s) | mean (ms) | rows | query                              |
+|------|--------|-----------|-----------|------|------------------------------------|
+| 1    |  2,134 |  4,820    |  2,259    | 1.2M | SELECT * FROM events WHERE ts > $1 |
+| 2    |    847 |  1,910    |  2,256    |   12 | SELECT count(*) FROM users JOIN... |
+| 3    | 12,400 |    780    |     63    |    1 | SELECT id FROM sessions WHERE...   |
 ```
 
-That report tells you exactly what to fix. **Query #1 is consuming
-4.8k seconds of CPU/IO** — adding an index on `events(ts)` would likely
-reclaim 80%+ of that.
+Query #1 is burning 4,820 seconds of CPU/IO. An index on `events(ts)`
+typically reclaims 80%+ of that.
 
-## Why it's different from the typical Postgres tuning guide
+## Read-only
 
-Most guides start with:
+The tools only read from `pg_stat_statements`, `pg_stat_user_tables`,
+and `pg_stat_user_indexes`. They never run `VACUUM`, `REINDEX`,
+`EXPLAIN ANALYZE`, or anything that touches user tables. The output
+tells you what to look at; the decision is yours.
 
-1. Measure server resources.
-2. Tune `shared_buffers`, `work_mem`, `effective_cache_size`.
-3. Adjust `random_page_cost`.
+## Run the tests
 
-**That's the wrong order.** I've never been on-call for a Postgres
-performance incident where the answer was "shared_buffers". The answer
-was always one of:
+```bash
+pip install -e ".[dev]"
+pytest -q
+```
 
-1. A query is missing an index. (95% of cases)
-2. Autovacuum is being out-paced by writes. (4%)
-3. Connection pool is saturated. (1%)
+Tests use a `FakeConn`, so no live Postgres is required to validate the
+analysers.
 
-This cookbook walks the right order. Patterns are concrete: each one
-has a tool you can run, an example output, and a clear "if this then
-that" decision tree.
+## Background
 
-## Sibling projects
+Built from on-call rotations at SocialNet (clients: Banco Galicia and
+Banco Supervielle, ISO 27001 migration), where the slow-Postgres
+incidents that mattered were always one of: missing index, autovacuum
+falling behind, or unused indexes thrashing buffer cache. The patterns
+here are the ones I checked first because the data backed them.
 
-- [`postgres-incident-toolkit`](https://github.com/sarteta/postgres-incident-toolkit) — incident response CLI (long queries, lock waits, replication lag)
-- [`mcp-postgres-doctor`](https://github.com/sarteta/mcp-postgres-doctor) — same scanners exposed as MCP tools so a Claude session can run them mid-conversation
-- [`postgres-production-playbook`](https://github.com/sarteta/postgres-production-playbook) — diagnostic SQL queries indexed by symptom
+## Sibling repos
 
-## Safety
-
-All tools are **read-only**. They query `pg_stat_statements`, `pg_stat_user_tables`, `pg_stat_user_indexes`, `pg_class`. They will not run `VACUUM`, `REINDEX`, or `EXPLAIN ANALYZE` on your tables — they tell you which queries to look at, you decide.
-
-## License
+- [`postgres-migration-safety`](https://github.com/sarteta/postgres-migration-safety) -- linter for unsafe migrations (CREATE INDEX without CONCURRENTLY etc.)
+- [`postgres-incident-toolkit`](https://github.com/sarteta/postgres-incident-toolkit) -- incident response CLI
+- [`postgres-production-playbook`](https://github.com/sarteta/postgres-production-playbook) -- diagnostic SQL keyed to symptom
+- [`mcp-postgres-doctor`](https://github.com/sarteta/mcp-postgres-doctor) -- same scanners over MCP
 
 MIT (c) 2026 Santiago Arteta

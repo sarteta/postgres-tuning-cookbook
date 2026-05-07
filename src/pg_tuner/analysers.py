@@ -1,7 +1,7 @@
 """Read-only Postgres tuning analysers.
 
 Each analyser takes a DB-API connection and returns ranked findings.
-Analysers NEVER mutate — they query pg_stat_* and pg_class.
+Analysers NEVER mutate -- they query pg_stat_* and pg_class.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ class Query:
 
 
 # ---------------------------------------------------------------------------
-# Top queries by total_exec_time — pg_stat_statements required.
+# Top queries by total_exec_time -- pg_stat_statements required.
 # ---------------------------------------------------------------------------
 SQL_TOP_BY_TOTAL_TIME = """
 SELECT
@@ -42,7 +42,7 @@ def top_queries_by_cost(conn, limit: int = 10) -> list[Query]:
     """Return the top N queries ranked by total exec time.
 
     Requires the pg_stat_statements extension. If the extension isn't
-    installed, raise — caller should handle gracefully.
+    installed, raise -- caller should handle gracefully.
     """
     out: list[Query] = []
     with conn.cursor() as cur:
@@ -62,7 +62,7 @@ def top_queries_by_cost(conn, limit: int = 10) -> list[Query]:
 
 
 # ---------------------------------------------------------------------------
-# Autovacuum stall detection — tables with dead tuples > 20% live tuples
+# Autovacuum stall detection -- tables with dead tuples > 20% live tuples
 # AND last_autovacuum > 1 day ago, or never run.
 # ---------------------------------------------------------------------------
 @dataclass
@@ -120,7 +120,7 @@ def autovacuum_stalls(
 
 
 # ---------------------------------------------------------------------------
-# Index bloat — indexes that have grown but aren't being scanned
+# Index bloat -- indexes that have grown but aren't being scanned
 # (idx_scan = 0 over a long period suggests they're dead weight)
 # ---------------------------------------------------------------------------
 @dataclass

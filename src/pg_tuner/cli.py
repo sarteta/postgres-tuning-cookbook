@@ -1,4 +1,4 @@
-"""pgtune CLI — query-cost / autovacuum-stalls / index-bloat subcommands."""
+"""pgtune CLI -- query-cost / autovacuum-stalls / index-bloat subcommands."""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +24,7 @@ def _cmd_query_cost(args) -> int:
         try:
             queries = top_queries_by_cost(conn, limit=args.top)
         except Exception as e:
-            print(f"# error — pg_stat_statements likely missing: {e}",
+            print(f"# error -- pg_stat_statements likely missing: {e}",
                   file=sys.stderr)
             return 2
 
