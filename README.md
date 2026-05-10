@@ -1,5 +1,7 @@
 # postgres-tuning-cookbook
 
+[![tests](https://github.com/sarteta/postgres-tuning-cookbook/actions/workflows/tests.yml/badge.svg)](https://github.com/sarteta/postgres-tuning-cookbook/actions/workflows/tests.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+
 Three patterns and a CLI for the order in which production Postgres
 tuning actually pays off:
 
